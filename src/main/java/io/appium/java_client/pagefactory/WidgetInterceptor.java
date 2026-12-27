@@ -32,9 +32,12 @@ import java.lang.reflect.Modifier;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.Callable;
 
 import static io.appium.java_client.pagefactory.ThrowableUtil.extractReadableException;
+import static io.appium.java_client.pagefactory.bys.ContentType.HTML_OR_DEFAULT;
+import static io.appium.java_client.pagefactory.bys.ContentType.NATIVE_MOBILE_SPECIFIC;
 import static io.appium.java_client.pagefactory.utils.WebDriverUnpackUtility.getCurrentContentType;
 
 /**
@@ -105,12 +108,20 @@ public class WidgetInterceptor extends InterceptorOfASingleElement {
 
     @Override
     protected Object getObject(WebElement element, Method method, Object[] args) throws Throwable {
-        ContentType type = getCurrentContentType(element);
+        ContentType type = dependsOnContent() ? getCurrentContentType(element) : NATIVE_MOBILE_SPECIFIC;
         if (!isCached(type)) {
             rejectAbstractWidget(type);
             bind(type, element);
         }
         return invoke(cachedInstances.get(type), method, args);
+    }
+
+    private boolean dependsOnContent() {
+        boolean isSameClass = Objects.equals(
+                instantiationMap.get(HTML_OR_DEFAULT), instantiationMap.get(NATIVE_MOBILE_SPECIFIC));
+        boolean isSameLocator = locator == null
+                || locator instanceof AppiumElementLocator && !((AppiumElementLocator) locator).dependsOnContent();
+        return !isSameClass || !isSameLocator;
     }
 
     private boolean isCached(ContentType type) {
